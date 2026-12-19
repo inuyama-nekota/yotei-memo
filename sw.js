@@ -1,4 +1,5 @@
-const CACHE_NAME = "yotei-memo-v2.5.3";
+const CACHE_NAME = "yotei-memo-v2.5.4";
+const CALENDAR_CACHE_NAME = "yotei-memo-calendar-export";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -29,6 +30,17 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const requestURL = new URL(event.request.url);
   if (requestURL.origin !== self.location.origin) return;
+
+  if (requestURL.pathname.endsWith("/calendar.ics")) {
+    event.respondWith(
+      caches.open(CALENDAR_CACHE_NAME).then((cache) =>
+        cache.match(event.request).then((response) =>
+          response || new Response("Calendar event not found", { status: 404 })
+        )
+      )
+    );
+    return;
+  }
 
   event.respondWith(
     caches.match(event.request).then((cached) => {

@@ -340,16 +340,18 @@ async function syncToCalendar() {
     || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
   if (isIOS) {
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.target = "_blank";
-    link.rel = "noopener";
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    showToast("開いた画面で「カレンダーに追加」を押してください");
+    try {
+      const calendarUrl = new URL("./calendar.ics", document.baseURI);
+      const calendarCache = await caches.open("yotei-memo-calendar-export");
+      await calendarCache.put(
+        calendarUrl.toString(),
+        new Response(ics, { headers: { "Content-Type": "text/calendar" } })
+      );
+      window.location.assign(calendarUrl.toString());
+    } catch (error) {
+      console.warn("iPhone向けカレンダーファイルを準備できませんでした。", error);
+      showToast("Safariで開き直してから、もう一度お試しください");
+    }
     return;
   }
 
