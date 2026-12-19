@@ -13,6 +13,7 @@ const hourSelect = document.getElementById("hour");
 const minuteSelect = document.getElementById("minute");
 const memoInput = document.getElementById("memo");
 const saveScheduleButton = document.getElementById("saveSchedule");
+const calendarSyncButton = document.getElementById("calendarSync");
 const toast = document.getElementById("toast");
 
 let items = loadItems();
@@ -257,8 +258,114 @@ function showToast(message) {
   }, 2200);
 }
 
+function escapeIcsText(value) {
+  return String(value || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\r?\n/g, "\\n")
+    .replace(/;/g, "\\;")
+    .replace(/,/g, "\\,");
+}
+
+function foldIcsLine(line) {
+  const encoder = new TextEncoder();
+  const lines = [];
+  let current = "";
+
+  for (const character of line) {
+    const candidate = current + character;
+    if (current && encoder.encode(candidate).length > 75) {
+      lines.push(current);
+      current = ` ${character}`;
+    } else {
+      current = candidate;
+    }
+  }
+
+  if (current) lines.push(current);
+  return lines.join("\r\n");
+}
+
+function createCalendarIcs() {
+  if (!form.reportValidity()) return null;
+
+  const title = scheduleNameInput.value.trim() || "予定";
+  const place = placeInput.value.trim();
+  const date = dateInput.value;
+  const hour = Number(hourSelect.value);
+  const minute = Number(minuteSelect.value);
+  const memo = memoInput.value.trim();
+  const start = `${date.replace(/-/g, "")}T${pad2(hour)}${pad2(minute)}00`;
+  const uid = editingItemId || `${Date.now()}-${Math.random().toString(16).slice(2)}@yotei-memo`;
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}Z$/, "Z");
+  const alarmText = escapeIcsText(`${title}（${place}）`);
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//inuyama-nekota//yotei-memo//JA",
+    "CALSCALE:GREGORIAN",
+    "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${uid}`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART;TZID=Asia/Tokyo:${start}`,
+    `SUMMARY:${escapeIcsText(title)}`,
+    `LOCATION:${escapeIcsText(place)}`,
+    `DESCRIPTION:${escapeIcsText(memo)}`,
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${alarmText}`,
+    "TRIGGER:-P1D",
+    "END:VALARM",
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    `DESCRIPTION:${alarmText}`,
+    "TRIGGER:-PT1H",
+    "END:VALARM",
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ];
+
+  return lines.map(foldIcsLine).join("\r\n") + "\r\n";
+}
+
+async function syncToCalendar() {
+  const ics = createCalendarIcs();
+  if (!ics) return;
+
+  const date = dateInput.value;
+  const fileName = `予定-${date}.ics`;
+  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+  const file = new File([blob], fileName, { type: "text/calendar;charset=utf-8" });
+
+  try {
+    if (navigator.share && navigator.canShare?.({ files: [file] })) {
+      await navigator.share({
+        files: [file],
+        title: "予定をカレンダーに追加",
+        text: "カレンダーアプリで予定の追加を完了してください。"
+      });
+      showToast("カレンダーへの共有を開始しました");
+      return;
+    }
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    console.warn("カレンダー共有を開始できませんでした。", error);
+  }
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  showToast("カレンダーファイルを作成しました");
+}
+
 document.getElementById("openCreate").addEventListener("click", openCreateModal);
 document.getElementById("cancelCreate").addEventListener("click", closeModal);
+calendarSyncButton.addEventListener("click", syncToCalendar);
 
 backdrop.addEventListener("click", (event) => {
   if (event.target === backdrop) closeModal();

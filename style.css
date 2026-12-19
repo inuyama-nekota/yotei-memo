@@ -430,6 +430,22 @@ input, textarea, select { font-size: 16px; }
 .secondary-button { background: #f4f4f4; }
 .save-button { background: var(--accent); }
 
+.calendar-button {
+  width: 100%;
+  min-height: 58px;
+  padding: 10px 12px;
+  border: 2.5px solid var(--ink);
+  border-radius: 14px;
+  background: #eef6d3;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+
+.calendar-button:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
 .toast {
   position: fixed;
   left: 50%;
