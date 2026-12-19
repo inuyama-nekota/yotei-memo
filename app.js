@@ -336,6 +336,22 @@ async function syncToCalendar() {
   const fileName = `予定-${date}.ics`;
   const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
   const file = new File([blob], fileName, { type: "text/calendar;charset=utf-8" });
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  if (isIOS) {
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    showToast("開いた画面で「カレンダーに追加」を押してください");
+    return;
+  }
 
   try {
     if (navigator.share && navigator.canShare?.({ files: [file] })) {
